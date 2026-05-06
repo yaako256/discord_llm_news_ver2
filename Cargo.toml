@@ -1,0 +1,6 @@
+[package]
+name = "discord_llm_news_ver2"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
