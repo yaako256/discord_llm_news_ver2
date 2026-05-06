@@ -12,18 +12,18 @@ use serde::{Serialize,Deserialize};
 // --- リクエスト用の型 ---
 #[derive(Debug,Serialize)]
 pub struct Phase1RequestFmt {
-    id: i16,
-    genre: String,
-    title: String,
-    description: String,
+    pub id: u16,
+    pub genre: String,
+    pub title: String,
+    pub description: String,
 }
 
 #[derive(Debug,Serialize)]
 pub struct Phase2RequestFmt {
-    id: i16,
-    genre: String,
-    title: String,
-    contents: String,
+    pub id: u16,
+    pub genre: String,
+    pub title: String,
+    pub contents: String,
 }
 impl Phase2RequestFmt {
     // 処理速度を考慮し、所有権ごと移す！
@@ -38,9 +38,9 @@ impl Phase2RequestFmt {
 
 #[derive(Debug,Serialize)]
 pub struct Phase3RequestFmt {
-    genre: String,
-    title: String,
-    contents: String,
+    pub genre: String,
+    pub title: String,
+    pub contents: String,
 }
 
 // --- レスポンス用の型 ---

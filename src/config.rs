@@ -11,11 +11,11 @@ use std::env;
 pub const RSS_GET_NUM: usize = 5;
 
 // 1回のLLMリクエストで何回リトライするか
-pub const MAX_RETRIES: usize = 5;
+pub const MAX_RETRIES: u8 = 5;
 
 // サーバ負荷対策で何ミリ秒待つか
-pub const SLEEP_TIME_MILLIS_RSS: u64 = 1000;
-pub const SLEEP_TIME_MILLIS_BODY: u64 = 10000;
+pub const SLEEP_RSS: u64 = 1000;
+pub const SLEEP_NEWS_BODY: u64 = 10000;
 
 // Geminiに聞く時(ミス時)の待機時間
 // 待ち時間はどうでもいいので適当に長めにとってる
@@ -30,10 +30,7 @@ pub const SLEEP_LLM_TIME_MAX: u64 = 120000;
 pub const LLM_THINK_TIME: u64 = 60;
 
 // 使用するGeminiのモデル(Gemini 2.5 flashを使用)
-pub const GEMINI_MODEL:String = "models/gemini-2.5-flash";
-
-
-
+pub const GEMINI_MODEL: &str = "models/gemini-2.5-flash";
 
 /*
 yahooのRSS[https://news.yahoo.co.jp/rss]の
