@@ -26,11 +26,18 @@ pub const BACKOFF_FACTOR: f64 = 1.3;
 // 指数バックオフしたときの最大待機時間
 pub const SLEEP_LLM_TIME_MAX: u64 = 120000;
 
-// LLMに何秒の長考を許すか？
+// タイムアウト時間の設定
+pub const NEWS_RSS_TIMEOUT: u64 = 10;
+pub const NEWS_BODY_TIMEOUT: u64 = 30;
 pub const LLM_THINK_TIME: u64 = 60;
 
 // 使用するGeminiのモデル(Gemini 2.5 flashを使用)
 pub const GEMINI_MODEL: &str = "models/gemini-2.5-flash";
+
+// タイトルのHTMLタグ
+pub const NEWS_TITLE_TAG: &str = "h1.articleTtl";
+// 本文のHTMLタグ
+pub const NEWS_BODY_TAG: &str = "div.articleBody";
 
 /*
 yahooのRSS[https://news.yahoo.co.jp/rss]の

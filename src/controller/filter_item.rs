@@ -1,0 +1,144 @@
+/*
+controller/filter_item.rs
+
+idのリストでフィルタをかけ、欲しい要素だけ抽出する。
+ついでに本文を取得したりする。
+*/
+use crate::config::{NEWS_BODY_TAG, NEWS_BODY_TIMEOUT, NEWS_TITLE_TAG, SLEEP_NEWS_BODY};
+use crate::models::dtos::{Phase2RequestFmt, Phase3RequestFmt};
+use crate::models::news::FeedItem;
+
+// エラーハンドリング用
+use anyhow::{Context, Result, anyhow};
+// HTTP用
+use reqwest::blocking::Client;
+// HTMLセレクタ作成用
+use scraper::{Html, Selector};
+// idの高速解析用？
+use std::collections::HashSet;
+// HTMLを純粋なテキストにするよう
+use ammonia;
+// サーバ負荷対策で待つために使う
+use std::{thread, time::Duration};
+
+// idでフィルターかけて、2回目のLMMリクエストのフォーマットにする
+// ここでついでにHTTMPリクエストして本文を取得してる。
+pub fn filter_feed_items(
+    feed_items: Vec<FeedItem>,
+    id_list: &[u16],
+    errors: &mut Vec<String>,
+) -> Result<Vec<Phase2RequestFmt>> {
+    // IDをHashSetに変換（高速検索用）
+    let id_set: HashSet<u16> = id_list.iter().cloned().collect();
+
+    // セレクタを事前にパース
+    let title_sel = Selector::parse(NEWS_TITLE_TAG)
+        .map_err(|e| anyhow::anyhow!("Title selector parse error: {:?}", e))?;
+    let body_sel = Selector::parse(NEWS_BODY_TAG)
+        .map_err(|e| anyhow::anyhow!("Body selector parse error: {:?}", e))?;
+
+    // HTTPクライアントを作成
+    let client = Client::builder()
+        .timeout(Duration::from_secs(NEWS_BODY_TIMEOUT))
+        .build()?;
+
+    let results = feed_items
+        .into_iter()
+        .filter(|item| id_set.contains(&item.id))
+        .filter_map(|item| {
+            let item_id = item.id;
+            match fetch_and_parse(&client, item, &title_sel, &body_sel) {
+                Ok(req_fmt) => {
+                    // サーバ負荷対策でSleep
+                    thread::sleep(Duration::from_millis(SLEEP_NEWS_BODY));
+                    Some(req_fmt)
+                }
+                Err(e) => {
+                    // anyhow のエラーを文字列化して保存
+                    errors.push(format!("ID {}: {:?}", item_id, e));
+                    None
+                }
+            }
+        })
+        .collect::<Vec<_>>();
+
+    Ok(results)
+}
+
+/// 1つの記事を取得して解析する補助関数
+fn fetch_and_parse(
+    client: &Client,
+    item: FeedItem, // 参照ではなく所有権を受け取る
+    title_sel: &Selector,
+    body_sel: &Selector,
+) -> Result<Phase2RequestFmt> {
+    // HTTPリクエスト
+    let response = client
+        .get(&item.link)
+        .send()
+        .with_context(|| "Failed to send request")?;
+
+    // ステータスコードのチェック (404や500をエラーとして扱う)
+    if !response.status().is_success() {
+        return Err(anyhow!("HTTP Status Error: {}", response.status()));
+    }
+
+    let html_text = response.text().context("Failed to get text")?;
+
+    // HTMLパース
+    let document = Html::parse_document(&html_text);
+
+    // タイトル抽出。空白をトリミングする処理を追加
+    let title = document
+        .select(title_sel)
+        .next()
+        .map(|el| {
+            // テキスト片をそれぞれトリミングして、1つのスペースで繋ぐ
+            el.text()
+                .map(|t| t.trim())
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|s| !s.is_empty())
+        .context("Title element not found or empty")?;
+
+    // 本文抽出: inner_html -> ammonia の流れを維持（一番確実）
+    let body_html = document
+        .select(body_sel)
+        .next()
+        .map(|el| el.inner_html())
+        .context("Body element not found")?;
+
+    // HTMLタグ除去と空白整理
+    let body_text = ammonia::clean_text(&body_html);
+    // 連続する空白・改行を整理（正規表現を使わないシンプルな方法）
+    let cleaned_contents = body_text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    // 所有権を移動させて生成
+    Ok(Phase2RequestFmt {
+        id: item.id,
+        genre: item.genre,
+        title,
+        contents: cleaned_contents,
+    })
+}
+
+/// 2回目の選別から最後のリクエストのフォーマットにする関数。
+pub fn filter_second_items(
+    feed_items: Vec<Phase2RequestFmt>,
+    id_list: &[u16],
+) -> Vec<Phase3RequestFmt> {
+    // id_list を HashSet に変換して検索を高速化
+    let id_set: HashSet<u16> = id_list.iter().cloned().collect();
+
+    // Phase3RequestFmtにformat
+    feed_items
+        .into_iter() // 所有権を移動させながらループを回す
+        .filter(|item| id_set.contains(&item.id))
+        .map(|item| item.into_phase_3_request_fmt())
+        .collect()
+}

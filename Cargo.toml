@@ -13,6 +13,9 @@ reqwest = { version = "0.12", features = ["blocking", "json"]}
 # エラーハンドリング用
 anyhow = "1.0"
 
+# HTML解析用(セレクター)
+scraper = "0.18"
+
 # HTMLを純粋なテキストに直す用
 ammonia = "4.0"
 
@@ -35,8 +38,7 @@ rand = "0.8"
 
 
 
-# HTML解析用
-# scraper = "0.18"
+
 
 
 # htmlをmdに変換する
