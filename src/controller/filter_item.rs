@@ -16,6 +16,7 @@ use scraper::{Html, Selector};
 use std::collections::HashSet;
 // HTMLを純粋なテキストにするよう
 use ammonia;
+use ammonia::Builder;
 // サーバ負荷対策で待つために使う
 use std::{thread, time::Duration};
 
@@ -54,7 +55,6 @@ pub fn filter_feed_items(
             }
         })
         .collect::<Vec<_>>();
-
     Ok(results)
 }
 
@@ -74,11 +74,11 @@ fn fetch_and_parse(
     if !response.status().is_success() {
         return Err(anyhow!("HTTP Status Error: {}", response.status()));
     }
-
     let html_text = response.text().context("Failed to get text")?;
 
     // HTMLパース
     let document = Html::parse_document(&html_text);
+    let cleaner = Builder::empty();
 
     // タイトル抽出。空白をトリミングする処理を追加
     let title = document
@@ -86,11 +86,17 @@ fn fetch_and_parse(
         .next()
         .map(|el| {
             // テキスト片をそれぞれトリミングして、1つのスペースで繋ぐ
-            el.text()
+            let text = el
+                .text()
                 .map(|t| t.trim())
                 .filter(|t| !t.is_empty())
                 .collect::<Vec<_>>()
-                .join(" ")
+                .join(" ");
+
+            // ammoniaで、<を&gt;にしたりする（タグ除去）
+            cleaner.clean(&text).to_string()
+            // HTML要素を消す。
+            //html_escape::decode_html_entities(&clean_text).into_owned()
         })
         .filter(|s| !s.is_empty())
         .context("Title element not found or empty")?;
@@ -99,13 +105,22 @@ fn fetch_and_parse(
     let body_html = document
         .select(body_sel)
         .next()
-        .map(|el| el.inner_html())
+        .map(|el| {
+            let text = el.inner_html();
+
+            // ammoniaで、<を&gt;にしたりする（タグ除去）
+            //let clean_text =
+            cleaner.clean(&text).to_string()
+            // HTML要素を消す。
+            //html_escape::decode_html_entities(&clean_text).into_owned()
+        })
         .context("Body element not found")?;
 
     // HTMLタグ除去と空白整理
-    let body_text = ammonia::clean_text(&body_html);
+    //let body_text = ammonia::clean_text(&body_html);
+    //let body_text = ammonia::clean(&body_html);
     // 連続する空白・改行を整理（正規表現を使わないシンプルな方法）
-    let cleaned_contents = body_text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let cleaned_contents = body_html.split_whitespace().collect::<Vec<_>>().join(" ");
 
     // 所有権を移動させて生成
     Ok(Phase2RequestFmt {

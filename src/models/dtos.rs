@@ -13,7 +13,7 @@ pub struct Phase1RequestFmt {
     pub id: u16,
     pub genre: String,
     pub title: String,
-    pub description: String,
+    //pub description: String,
 }
 
 #[derive(Debug,Serialize)]

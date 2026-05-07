@@ -18,6 +18,7 @@ scraper = "0.18"
 
 # HTMLを純粋なテキストに直す用
 ammonia = "4.0"
+html-escape = "0.2"
 
 # 環境変数を読み込むためのやつ(.envのため)
 dotenvy = "0.15"

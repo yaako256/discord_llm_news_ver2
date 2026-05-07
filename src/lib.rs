@@ -49,19 +49,25 @@ pub fn generate_news_summary(
             .context("Phase1 (候補絞り込み) で致命的なエラーが発生しました")?;
 
     // --- フィルタリング 1 ---
-    let request_vec: Vec<Phase2RequestFmt> =
+    let request_2_vec: Vec<Phase2RequestFmt> =
         filter_item::filter_feed_items(feed_items, &id_list, errors)
             .context("Phase2用データのフィルタリングに失敗しました")?;
 
     // --- Phase 2: さらに厳選 ---
-    let id_list =
-        llm_request::phase_1_2_request("Phase2", &prompt, "1つずつ", &request_vec, config, errors)
-            .context("Phase2 (厳選) で致命的なエラーが発生しました")?;
+    let id_list = llm_request::phase_1_2_request(
+        "Phase2",
+        &prompt,
+        "1つずつ",
+        &request_2_vec,
+        config,
+        errors,
+    )
+    .context("Phase2 (厳選) で致命的なエラーが発生しました")?;
 
     // --- フィルタリング 2 ---
-    let request_vec: Vec<Phase3RequestFmt> =
-        filter_item::filter_second_items(request_vec, &id_list);
-    if request_vec.is_empty() {
+    let request_3_vec: Vec<Phase3RequestFmt> =
+        filter_item::filter_second_items(request_2_vec, &id_list);
+    if request_3_vec.is_empty() {
         anyhow::bail!("Phase2後の有効なアイテムがゼロ件になりました。");
     }
 
@@ -71,7 +77,7 @@ pub fn generate_news_summary(
         fs::read_to_string("prompts/summary.md").context("missing prompt import [Phase 3]")?;
 
     // 3回目のリクエストをする
-    let final_text = llm_request::phase_3_request(&prompt, &request_vec, config, errors)
+    let final_text = llm_request::phase_3_request(&prompt, &request_3_vec, config, errors)
         .context("Phase3 (要約生成) で致命的なエラーが発生しました")?;
 
     Ok(final_text)

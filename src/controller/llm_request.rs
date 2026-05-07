@@ -20,17 +20,19 @@ use std::{thread, time::Duration};
 pub fn phase_1_2_request<T: Serialize>(
     phase_label: &str,
     prompt_template: &str,
-    count_desc: &str,
+    count_news: &str,
     fmt: &[T],
     config: &Config,
     errors: &mut Vec<String>,
 ) -> Result<Vec<u16>> {
     // 構造体をシリアライズ
-    let data_json = serde_json::to_string_pretty(fmt).unwrap_or_default();
+    //let data_json = serde_json::to_string_pretty(fmt).unwrap_or_default();
+    // 改行や空白を詰め、トークン節約＋データ送信量削減
+    let data_json = serde_json::to_string(fmt).unwrap_or_default();
 
     // プロンプト作成
     let prompt = prompt_template
-        .replace("{COUNT_DESC}", count_desc)
+        .replace("{COUNT_NEWS}", count_news)
         .replace("{DATA_JSON}", &data_json);
 
     // LLMにリクエスト
@@ -82,30 +84,39 @@ where
     T: DeserializeOwned,
     F: Fn(T) -> R, // 繰り返し呼ぶ可能性があるため FnOnce ではなく Fn
 {
-    let body = json!({
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": { "response_mime_type": "application/json" }
-    });
+    eprintln!("！今から質問するよ");
 
+    let body = json!({
+        "contents": [{
+            "parts": [{
+                "text": prompt
+            }]
+        }],
+        "generationConfig": {
+            "response_mime_type": "application/json"
+        }
+    });
     let mut wait_time = SLEEP_LLM_TIME;
     let mut model_index = 0;
 
     for i in 1..=MAX_RETRIES {
+        // モデル計算
+        model_index = model_index % LLM_MODEL_USE.len();
+        
         // モデル選択
-        let current_model = LLM_MODEL_USE
-            .get(model_index)
-            .copied()
-            .or_else(|| LLM_MODEL_USE.first().copied())
-            .unwrap();
+        let current_model = LLM_MODEL_USE[model_index];
+
+        // ここだけはeprintlnしとく
+        eprintln!("Phase:{}, time:{}/{}, model:{}",phase_label,i,MAX_RETRIES,current_model);
 
         let gemini_url = format!(
-            "https://generativelanguage.googleapis.com/v1beta/{}:generateContent?key={}",
-            current_model, config.gemini_api_key
+            "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
+            //"https://generativelanguage.googleapis.com/v1/models/{}:generateContent?key={}",
+            current_model,
+            config.gemini_api_key
         );
-
         // --- 1. 通信実行 ---
         let fetch_res = HTTP_CLIENT.post(&gemini_url).json(&body).send();
-
         let res_text = match fetch_res {
             Ok(response) => {
                 let status = response.status();
@@ -116,6 +127,7 @@ where
                         .map(|s| s.to_string());
 
                     if let Some(t) = text {
+                        eprintln!("質問完了！");
                         t
                     } else {
                         // 通信は成功したが、Geminiが空っぽ、あるいは構造が違う
@@ -125,7 +137,7 @@ where
                         );
                         errors.push(err_msg);
                         model_index += 1; // 次のモデルへ望みを託す
-                        wait_next(i as u8, &mut wait_time, &mut model_index);
+                        wait_next(i as u8, &mut wait_time);
                         continue;
                     }
                 } else {
@@ -137,7 +149,7 @@ where
                     if !(status.as_u16() == 429 || status.is_server_error()) {
                         model_index += 1;
                     }
-                    wait_next(i as u8, &mut wait_time, &mut model_index);
+                    wait_next(i as u8, &mut wait_time);
                     continue;
                 }
             }
@@ -146,7 +158,7 @@ where
                     "[{}] 試行 {}/{}: 通信エラー({:?})",
                     phase_label, i, MAX_RETRIES, e
                 ));
-                wait_next(i as u8, &mut wait_time, &mut model_index);
+                wait_next(i as u8, &mut wait_time);
                 continue;
             }
         };
@@ -165,7 +177,7 @@ where
                 );
                 errors.push(err_msg);
                 model_index += 1;
-                wait_next(i as u8, &mut wait_time, &mut model_index);
+                wait_next(i as u8, &mut wait_time);
             }
         }
     }
@@ -174,16 +186,22 @@ where
 }
 
 /// 待機とモデル調整の共通化
-fn wait_next(i: u8, wait_time: &mut u64, model_index: &mut usize) {
-    if i < MAX_RETRIES {
-        // 回数の半分を超えたら強制的に次のモデルへ
-        if i == MAX_RETRIES / 2 && *model_index < LLM_MODEL_USE.len() - 1 {
-            *model_index += 1;
-        }
-        thread::sleep(Duration::from_secs(*wait_time));
-        *wait_time = std::cmp::min(
-            ((*wait_time as f64) * BACKOFF_FACTOR) as u64,
-            SLEEP_LLM_TIME_MAX,
-        );
+fn wait_next(i: u8, wait_time: &mut u64) {
+    if i >= MAX_RETRIES {
+        return;
     }
+
+    // 待機
+    thread::sleep(Duration::from_millis(*wait_time));
+
+    // バックオフ更新
+    *wait_time = std::cmp::min(
+        ((*wait_time as f64) * BACKOFF_FACTOR) as u64,
+        SLEEP_LLM_TIME_MAX,
+    );
+
+    // モデルの切り替えロジックはここではなく、
+    // 呼び出し側の「どんなエラーだったか」で判断させるのがスマートです。
+    // (429エラーなら待機時間を伸ばす、JSON不正なら即モデル変更など)
+    eprintln!("待機出るよ！");
 }
