@@ -106,6 +106,7 @@ pub fn get_news_config() -> Vec<NewsRss> {
 // 環境変数の取得
 pub struct Config {
     pub discord_webhook_urls: Vec<String>,
+    pub discord_webhook_error_urls:Vec<String>,
     pub gemini_api_key: String,
 }
 impl Config {
@@ -115,12 +116,15 @@ impl Config {
 
         // 取得
         let urls = env::var("DISCORD_WEBHOOK_URL").unwrap_or_default();
+        let e_urls = env::var("DISCORD_WEBHOOK_ERROR_URL").unwrap_or_default();
         let gemini_api_key =  env::var("GEMINI_API_KEY").unwrap_or_default();
 
         // カンマで区切って Vec<String> に変換
         let discord_webhook_urls: Vec<String> = urls.split(',').map(|s| s.to_string()).collect();
+        let discord_webhook_error_urls: Vec<String> = e_urls.split(',').map(|s| s.to_string()).collect();
         Self {
             discord_webhook_urls,
+            discord_webhook_error_urls,
             gemini_api_key
         }
     }
