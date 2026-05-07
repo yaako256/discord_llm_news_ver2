@@ -284,7 +284,6 @@ dependencies = [
  "anyhow",
  "chrono",
  "dotenvy",
- "rand",
  "reqwest",
  "rss",
  "scraper",
