@@ -8,11 +8,17 @@ use dotenvy::dotenv;
 use std::env;
 
 // LLMのモデル
+/*
 pub const LLM_MODEL_USE: &[&str] = &[
     "gemini-3-flash-preview", // 1. 無料の中では最新？
     "gemini-2.5-flash",       // 2. 速度と精度のバランス（要約向き）
     "gemini-2.5-flash-lite",  // 3. 高速・低負荷（単純な選別向き）
     "gemini-2.0-flash",       // 5. 旧世代だが軽量な予備用
+]; */
+pub const LLM_MODEL_USE: &[&str] = &[
+    "gemini-2.5-flash",       // 1. 速度と精度のバランス（要約向き）
+    "gemini-2.5-flash-lite",  // 2. 高速・低負荷（単純な選別向き）
+    "gemini-2.5-pro",       // 3. 最高性能。複雑な推論や長文読解が可能。
 ];
 
 // RSSから最新のニュースをいくつ扱うか
@@ -52,6 +58,7 @@ yahooのRSS[https://news.yahoo.co.jp/rss]の
 カテゴリごとのニュースから取得。
 トピックスは本文へのurlじゃなかった。
 */
+/*
 pub fn get_news_config() -> Vec<NewsRss> {
     vec![
         NewsRss::new(
@@ -94,6 +101,41 @@ pub fn get_news_config() -> Vec<NewsRss> {
             900,
             "地域",
             "https://news.yahoo.co.jp/rss/categories/local.xml",
+        ),
+    ]
+}
+     */
+    pub fn get_news_config() -> Vec<NewsRss> {
+    vec![
+        NewsRss::new(
+            100,
+            "主要",
+            "https://news.livedoor.com/topics/rss/top.xml",
+        ),
+        NewsRss::new(
+            200,
+            "国内",
+            "https://news.livedoor.com/topics/rss/dom.xml",
+        ),
+        NewsRss::new(
+            300,
+            "海外",
+            "https://news.livedoor.com/topics/rss/int.xml",
+        ),
+        NewsRss::new(
+            400,
+            "IT・経済",
+            "https://news.livedoor.com/topics/rss/eco.xml",
+        ),
+        NewsRss::new(
+            500,
+            "芸能",
+            "https://news.livedoor.com/topics/rss/ent.xml",
+        ),
+        NewsRss::new(
+            600,
+            "スポーツ",
+            "https://news.livedoor.com/topics/rss/spo.xml",
         ),
     ]
 }

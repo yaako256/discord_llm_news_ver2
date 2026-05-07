@@ -77,8 +77,19 @@ fn fetch_single_rss(news: &NewsRss) -> Result<(Vec<FeedItem>, Vec<Phase1RequestF
             let desc = item.description()?;
 
             // HTML要素を純粋なテキストに変換
-            let clean_title = ammonia::clean_text(title);
-            let clean_desc = ammonia::clean_text(desc);
+//            let clean_title = ammonia::clean_text(title);
+ //           let clean_desc = ammonia::clean_text(desc);
+let clean_title = ammonia::clean_text(title)
+        .replace("記事を読む", "")
+        .replace("ざっくり言うと", "")
+        .trim()
+        .to_string();
+    let clean_desc = ammonia::clean_text(desc)
+        .replace("記事を読む", "")
+        .replace("ざっくり言うと", "")
+        .trim()
+        .to_string();
+
 
             Some((
                 FeedItem::new(id, news.genre.as_str(), link),

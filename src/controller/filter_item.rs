@@ -103,7 +103,8 @@ fn fetch_and_parse(
         .context("Body element not found")?;
 
     // HTMLタグ除去と空白整理
-    let body_text = ammonia::clean_text(&body_html);
+    //let body_text = ammonia::clean_text(&body_html);
+    let body_text = ammonia::clean(&body_html);
     // 連続する空白・改行を整理（正規表現を使わないシンプルな方法）
     let cleaned_contents = body_text.split_whitespace().collect::<Vec<_>>().join(" ");
 

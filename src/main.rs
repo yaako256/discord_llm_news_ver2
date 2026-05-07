@@ -23,7 +23,7 @@ fn main() {
             "".to_string()
         }
     };
-
+eprintln!("ああああああああああああああああああああ");
     // 対象テキストをdiscordに送信
     if res_text != "" {
         match send::send_message(&res_text, &config.discord_webhook_urls, &mut errors) {
