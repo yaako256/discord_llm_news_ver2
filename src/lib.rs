@@ -13,102 +13,63 @@ use crate::controller::{fetch_rss, filter_item};
 
 // LLMに聞く関数
 use crate::controller::llm_request;
+
+// プロンプト読み込み
 use std::fs;
+
+// エラーレスポンス
 use anyhow::{Context, Result};
-/// ニュースをRSSから取得、LLMで要約、discordに送信できる形にしてreturn
+
+/// ニュースをRSSから取得、LLMで要約してDiscord用テキストを作成
+/// 致命的なエラーは Result の Err として返し、
+/// 非致命的なログや経過は errors: &mut Vec<String> に蓄積する
 pub fn generate_news_summary(
     news_vec: &[NewsRss],
     config: &config::Config,
     errors: &mut Vec<String>,
-) -> String {
+) -> Result<String> {
     // RSSからニュース一覧を取得
-    let (feed_items, request_vec): (Vec<FeedItem>, Vec<Phase1RequestFmt>) =
-        fetch_rss::news_rss_fetch(&news_vec, errors);
+    let (feed_items, request_vec) = fetch_rss::news_rss_fetch(news_vec, errors);
 
-    // feed_itemsが取得できなかった時のエラー
     if feed_items.is_empty() {
-        errors.push("feed_itemsが取得できなかった".to_string());
-        return String::new();
+        // anyhow::bail! で即座にエラーリターン
+        anyhow::bail!("RSSからのアイテム取得がゼロ件");
     }
 
     // 1,2回目用のプロンプトを入手
-    let prompt = match fs::read_to_string("prompts/selection.md"){
-        Ok(pro) => pro,
-        Err(_) => {
-            errors.push(format!("missing prompt import [Phase 1,2]"));
-            return "".to_string();
-        }
-    };
+    let prompt =
+        fs::read_to_string("prompts/selection.md").context("missing prompt import [Phase 1,2]")?;
 
-    // 1回目のリクエスト
-    let id_list: Vec<u16> = match llm_request::phase_1_2_request(
-        "Phase1",
-        prompt.as_str(),
-        "3つずつ",
-        &request_vec,
-        &config,
-        errors,
-    ) {
-        Ok(res) => res,
-        Err(e) => {
-            errors.push(format!("Error:{:?}", e));
-            return "".to_string();
-        }
-    };
+    // --- Phase 1: 候補の絞り込み ---
+    let id_list =
+        llm_request::phase_1_2_request("Phase1", &prompt, "3つずつ", &request_vec, config, errors)
+            .context("Phase1 (候補絞り込み) で致命的なエラーが発生しました")?;
 
-    // 2回目のリクエストの型にする。
+    // --- フィルタリング 1 ---
     let request_vec: Vec<Phase2RequestFmt> =
-        match filter_item::filter_feed_items(feed_items, &id_list, errors) {
-            Ok(res) => res,
-            Err(e) => {
-                errors.push(format!("Error:{:?}", e));
-                return "".to_string();
-            }
-        };
+        filter_item::filter_feed_items(feed_items, &id_list, errors)
+            .context("Phase2用データのフィルタリングに失敗しました")?;
 
-    // 2回目のリクエスト
-    let id_list: Vec<u16> = match llm_request::phase_1_2_request(
-        "Phase2",
-        prompt.as_str(),
-        "1つずつ",
-        &request_vec,
-        &config,
-        errors,
-    ) {
-        Ok(res) => res,
-        Err(e) => {
-            errors.push(format!("Error:{:?}", e));
-            return "".to_string();
-        }
-    };
+    // --- Phase 2: さらに厳選 ---
+    let id_list =
+        llm_request::phase_1_2_request("Phase2", &prompt, "1つずつ", &request_vec, config, errors)
+            .context("Phase2 (厳選) で致命的なエラーが発生しました")?;
 
-    // 3回目のリクエストの型にする。
-    let request_vec : Vec<Phase3RequestFmt>=  filter_item::filter_second_items(request_vec,&id_list);
+    // --- フィルタリング 2 ---
+    let request_vec: Vec<Phase3RequestFmt> =
+        filter_item::filter_second_items(request_vec, &id_list);
+    if request_vec.is_empty() {
+        anyhow::bail!("Phase2後の有効なアイテムがゼロ件になりました。");
+    }
 
+    // --- Phase 3: 要約の生成 ---
     // 3回目用のプロンプトを入手
-    let prompt = match fs::read_to_string("prompts/summary.md"){
-        Ok(pro) => pro,
-        Err(_) => {
-            errors.push(format!("missing prompt import [Phase 3]"));
-            return "".to_string();
-        }
-    };
-
+    let prompt =
+        fs::read_to_string("prompts/summary.md").context("missing prompt import [Phase 3]")?;
 
     // 3回目のリクエストをする
-    let text_md: String = match llm_request::phase_3_request(
-        prompt.as_str(),
-        &request_vec,
-        &config,
-        errors,
-    ) {
-        Ok(res) => res,
-        Err(e) => {
-            errors.push(format!("Error:{:?}", e));
-            return "".to_string();
-        }
-    };
+    let final_text = llm_request::phase_3_request(&prompt, &request_vec, config, errors)
+        .context("Phase3 (要約生成) で致命的なエラーが発生しました")?;
 
-    // テキストをreturn
-    text_md
+    Ok(final_text)
 }
