@@ -104,7 +104,6 @@ pub fn get_news_config() -> Vec<NewsRss> {
 pub struct Config {
     pub discord_webhook_url: String,
     pub gemini_api_key: String,
-    pub gemini_model: String,
 }
 impl Config {
     pub fn from_env() -> Self {
@@ -114,7 +113,6 @@ impl Config {
         Self {
             discord_webhook_url: env::var("DISCORD_WEBHOOK_URL").expect("Missing"),
             gemini_api_key: env::var("GEMINI_API_KEY").expect("Missing"),
-            gemini_model: env::var("GEMINI_MODEL").expect("Missing"),
         }
     }
 }
