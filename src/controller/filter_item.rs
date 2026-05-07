@@ -16,6 +16,7 @@ use scraper::{Html, Selector};
 use std::collections::HashSet;
 // HTMLを純粋なテキストにするよう
 use ammonia;
+use ammonia::Builder;
 // サーバ負荷対策で待つために使う
 use std::{thread, time::Duration};
 
@@ -26,6 +27,7 @@ pub fn filter_feed_items(
     id_list: &[u16],
     errors: &mut Vec<String>,
 ) -> Result<Vec<Phase2RequestFmt>> {
+    eprintln!("今からフィルタかけるよ");
     // IDをHashSetに変換（高速検索用）
     let id_set: HashSet<u16> = id_list.iter().cloned().collect();
 
@@ -34,7 +36,7 @@ pub fn filter_feed_items(
         .map_err(|e| anyhow::anyhow!("Title selector parse error: {:?}", e))?;
     let body_sel = Selector::parse(NEWS_BODY_TAG)
         .map_err(|e| anyhow::anyhow!("Body selector parse error: {:?}", e))?;
-
+    eprintln!("セレクタ作ったよ");
     let results = feed_items
         .into_iter()
         .filter(|item| id_set.contains(&item.id))
@@ -43,6 +45,7 @@ pub fn filter_feed_items(
             match fetch_and_parse(item, &title_sel, &body_sel) {
                 Ok(req_fmt) => {
                     // サーバ負荷対策でSleep
+                    eprintln!("待機！");
                     thread::sleep(Duration::from_millis(SLEEP_NEWS_BODY));
                     Some(req_fmt)
                 }
@@ -54,7 +57,7 @@ pub fn filter_feed_items(
             }
         })
         .collect::<Vec<_>>();
-
+    eprintln!("終わったよ");
     Ok(results)
 }
 
@@ -64,6 +67,7 @@ fn fetch_and_parse(
     title_sel: &Selector,
     body_sel: &Selector,
 ) -> Result<Phase2RequestFmt> {
+    eprintln!("補助関数入ったよ");
     // HTTPリクエスト
     let response = HTTP_CLIENT
         .get(&item.link)
@@ -74,11 +78,12 @@ fn fetch_and_parse(
     if !response.status().is_success() {
         return Err(anyhow!("HTTP Status Error: {}", response.status()));
     }
-
+    eprintln!("ステータスコードチェック終わり！");
     let html_text = response.text().context("Failed to get text")?;
 
     // HTMLパース
     let document = Html::parse_document(&html_text);
+let cleaner = Builder::empty();
 
     // タイトル抽出。空白をトリミングする処理を追加
     let title = document
@@ -86,11 +91,17 @@ fn fetch_and_parse(
         .next()
         .map(|el| {
             // テキスト片をそれぞれトリミングして、1つのスペースで繋ぐ
-            el.text()
+            let text = el
+                .text()
                 .map(|t| t.trim())
                 .filter(|t| !t.is_empty())
                 .collect::<Vec<_>>()
-                .join(" ")
+                .join(" ");
+
+            // ammoniaで、<を&gt;にしたりする（タグ除去）
+            cleaner.clean(&text).to_string()
+            // HTML要素を消す。
+            //html_escape::decode_html_entities(&clean_text).into_owned()
         })
         .filter(|s| !s.is_empty())
         .context("Title element not found or empty")?;
@@ -99,14 +110,22 @@ fn fetch_and_parse(
     let body_html = document
         .select(body_sel)
         .next()
-        .map(|el| el.inner_html())
+        .map(|el| {
+            let text = el.inner_html();
+
+            // ammoniaで、<を&gt;にしたりする（タグ除去）
+            //let clean_text = 
+            cleaner.clean(&text).to_string()
+            // HTML要素を消す。
+            //html_escape::decode_html_entities(&clean_text).into_owned()
+        })
         .context("Body element not found")?;
 
     // HTMLタグ除去と空白整理
     //let body_text = ammonia::clean_text(&body_html);
-    let body_text = ammonia::clean(&body_html);
+    //let body_text = ammonia::clean(&body_html);
     // 連続する空白・改行を整理（正規表現を使わないシンプルな方法）
-    let cleaned_contents = body_text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let cleaned_contents = body_html.split_whitespace().collect::<Vec<_>>().join(" ");
 
     // 所有権を移動させて生成
     Ok(Phase2RequestFmt {

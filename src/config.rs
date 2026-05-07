@@ -8,28 +8,30 @@ use dotenvy::dotenv;
 use std::env;
 
 // LLMのモデル
-/*
+
 pub const LLM_MODEL_USE: &[&str] = &[
     "gemini-3-flash-preview", // 1. 無料の中では最新？
-    "gemini-2.5-flash",       // 2. 速度と精度のバランス（要約向き）
-    "gemini-2.5-flash-lite",  // 3. 高速・低負荷（単純な選別向き）
-    "gemini-2.0-flash",       // 5. 旧世代だが軽量な予備用
-]; */
+    "gemini-3-flash-lite-preview",       // 2. 速度と精度のバランス（要約向き）
+    "gemini-2.5-flash",  // 3. 高速・低負荷（単純な選別向き）
+    "gemini-2.5-flash-lite",       // 5. 旧世代だが軽量な予備用
+    "gemini-2.5-pro"
+]; 
+/*
 pub const LLM_MODEL_USE: &[&str] = &[
-    "gemini-2.5-flash",       // 1. 速度と精度のバランス（要約向き）
+    "gemini-1.5-flash",       // 1. 速度と精度のバランス（要約向き）
     "gemini-2.5-flash-lite",  // 2. 高速・低負荷（単純な選別向き）
     "gemini-2.5-pro",       // 3. 最高性能。複雑な推論や長文読解が可能。
 ];
-
+ */
 // RSSから最新のニュースをいくつ扱うか
-pub const RSS_GET_NUM: usize = 5;
+pub const RSS_GET_NUM: usize = 10;
 
 // 1回のLLMリクエストで何回リトライするか
 pub const MAX_RETRIES: u8 = 5;
 
 // サーバ負荷対策で何ミリ秒待つか
 pub const SLEEP_RSS: u64 = 1000;
-pub const SLEEP_NEWS_BODY: u64 = 10000;
+pub const SLEEP_NEWS_BODY: u64 = 5000;
 
 // Geminiに聞く時(ミス時)の待機時間
 // 待ち時間はどうでもいいので適当に長めにとってる
