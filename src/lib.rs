@@ -1,5 +1,6 @@
 pub mod config;
 pub mod controller;
+pub mod discord;
 pub mod models;
 
 // LLMにリクエストするときの型
@@ -29,7 +30,8 @@ pub fn generate_news_summary(
     errors: &mut Vec<String>,
 ) -> Result<String> {
     // RSSからニュース一覧を取得
-    let (feed_items, request_vec) = fetch_rss::news_rss_fetch(news_vec, errors);
+    let (feed_items, request_vec): (Vec<FeedItem>, Vec<Phase1RequestFmt>) =
+        fetch_rss::news_rss_fetch(news_vec, errors);
 
     if feed_items.is_empty() {
         // anyhow::bail! で即座にエラーリターン

@@ -9,12 +9,12 @@ use std::env;
 
 // LLMのモデル
 pub const LLM_MODEL_USE: &[&str] = &[
-    "gemini-3-flash-preview",   // 1. 無料の中では最新？
-    "gemini-2.5-pro",          // 1. 無料枠で最強（推論・選別向き）
-    "gemini-2.5-flash",        // 2. 速度と精度のバランス（要約向き）
-    "gemini-2.5-flash-lite",   // 3. 高速・低負荷（単純な選別向き）
-    "gemini-2.0-pro-exp",      // 4. 安定性は落ちるが知能は高い実験用
-    "gemini-2.0-flash",        // 5. 旧世代だが軽量な予備用
+    "gemini-3-flash-preview", // 1. 無料の中では最新？
+    "gemini-2.5-pro",         // 1. 無料枠で最強（推論・選別向き）
+    "gemini-2.5-flash",       // 2. 速度と精度のバランス（要約向き）
+    "gemini-2.5-flash-lite",  // 3. 高速・低負荷（単純な選別向き）
+    "gemini-2.0-pro-exp",     // 4. 安定性は落ちるが知能は高い実験用
+    "gemini-2.0-flash",       // 5. 旧世代だが軽量な予備用
 ];
 
 // RSSから最新のニュースをいくつ扱うか
@@ -37,9 +37,11 @@ pub const BACKOFF_FACTOR: f64 = 1.3;
 pub const SLEEP_LLM_TIME_MAX: u64 = 120000;
 
 // タイムアウト時間の設定
-pub const NEWS_RSS_TIMEOUT: u64 = 10;
-pub const NEWS_BODY_TIMEOUT: u64 = 30;
-pub const LLM_THINK_TIMEOUT: u64 = 180;
+// HTTPのタイムアウト
+//pub const NEWS_RSS_TIMEOUT: u64 = 10;
+//pub const NEWS_BODY_TIMEOUT: u64 = 30;
+//pub const LLM_THINK_TIMEOUT: u64 = 180;
+pub const HTTP_TIMEOUT :u64 = 180;
 
 // 使用するGeminiのモデル(Gemini 2.5 flashを使用)
 pub const GEMINI_MODEL: &str = "models/gemini-2.5-flash";
@@ -48,6 +50,7 @@ pub const GEMINI_MODEL: &str = "models/gemini-2.5-flash";
 pub const NEWS_TITLE_TAG: &str = "h1.articleTtl";
 // 本文のHTMLタグ
 pub const NEWS_BODY_TAG: &str = "div.articleBody";
+
 
 /*
 yahooのRSS[https://news.yahoo.co.jp/rss]の
@@ -102,7 +105,7 @@ pub fn get_news_config() -> Vec<NewsRss> {
 
 // 環境変数の取得
 pub struct Config {
-    pub discord_webhook_url: String,
+    pub discord_webhook_urls: Vec<String>,
     pub gemini_api_key: String,
 }
 impl Config {
@@ -110,9 +113,27 @@ impl Config {
         // envファイルから環境変数をロードする
         dotenv().ok();
 
+        // 取得
+        let urls = env::var("DISCORD_WEBHOOK_URL").unwrap_or_default();
+        let gemini_api_key =  env::var("GEMINI_API_KEY").unwrap_or_default();
+
+        // カンマで区切って Vec<String> に変換
+        let discord_webhook_urls: Vec<String> = urls.split(',').map(|s| s.to_string()).collect();
         Self {
-            discord_webhook_url: env::var("DISCORD_WEBHOOK_URL").expect("Missing"),
-            gemini_api_key: env::var("GEMINI_API_KEY").expect("Missing"),
+            discord_webhook_urls,
+            gemini_api_key
         }
     }
 }
+
+
+// クライアントを静的に保持して再利用する（パフォーマンス向上）
+use std::time::Duration;
+use once_cell::sync::Lazy;
+use reqwest::blocking::Client;
+pub static HTTP_CLIENT: Lazy<Client> = Lazy::new(|| {
+    Client::builder()
+        .timeout(Duration::from_secs(HTTP_TIMEOUT))
+        .build()
+        .expect("Failed to create HTTP client")
+});

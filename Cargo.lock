@@ -284,6 +284,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "dotenvy",
+ "once_cell",
  "reqwest",
  "rss",
  "scraper",
