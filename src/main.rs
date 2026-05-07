@@ -39,7 +39,7 @@ fn main() {
         let error_text = format!("## エラーログ\n```\n{}\n```", errors.join("\n"));
         // エラー送信自体が失敗する可能性を考慮し、ここではこれ以上 errors に push しない
         let mut send_errors = Vec::new(); 
-        match send::send_message(&error_text, &config.discord_webhook_urls, &mut send_errors) {
+        match send::send_message(&error_text, &config.discord_webhook_error_urls, &mut send_errors) {
             Ok(_) => (),
             Err(e) => {
                 errors.push(format!("{}", e));
