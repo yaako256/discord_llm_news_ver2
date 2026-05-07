@@ -10,10 +10,8 @@ use std::env;
 // LLMのモデル
 pub const LLM_MODEL_USE: &[&str] = &[
     "gemini-3-flash-preview", // 1. 無料の中では最新？
-    "gemini-2.5-pro",         // 1. 無料枠で最強（推論・選別向き）
     "gemini-2.5-flash",       // 2. 速度と精度のバランス（要約向き）
     "gemini-2.5-flash-lite",  // 3. 高速・低負荷（単純な選別向き）
-    "gemini-2.0-pro-exp",     // 4. 安定性は落ちるが知能は高い実験用
     "gemini-2.0-flash",       // 5. 旧世代だが軽量な予備用
 ];
 
@@ -42,9 +40,6 @@ pub const SLEEP_LLM_TIME_MAX: u64 = 120000;
 //pub const NEWS_BODY_TIMEOUT: u64 = 30;
 //pub const LLM_THINK_TIMEOUT: u64 = 180;
 pub const HTTP_TIMEOUT :u64 = 180;
-
-// 使用するGeminiのモデル(Gemini 2.5 flashを使用)
-pub const GEMINI_MODEL: &str = "models/gemini-2.5-flash";
 
 // タイトルのHTMLタグ
 pub const NEWS_TITLE_TAG: &str = "h1.articleTtl";
