@@ -3,8 +3,6 @@ models/dtos.rs
 
 LLMのDTOを定義
 */
-// 未使用だよっていう注意をなくしてくれるやつ
-#![allow(dead_code)]
 
 // シリアライズ用
 use serde::{Serialize,Deserialize};

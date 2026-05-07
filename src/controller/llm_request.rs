@@ -4,13 +4,13 @@ controller/llm_request.rs
 llmのリクエストを定義するところ
 */
 use crate::config::{
-    Config, LLM_MODEL_USE, {LLM_THINK_TIMEOUT, MAX_RETRIES},
+    Config, LLM_MODEL_USE, {HTTP_CLIENT, MAX_RETRIES},
 };
 use crate::controller::date;
 use crate::models::dtos::{Phase3ResponseFmt, Phase12ResponseFmt};
 // LLMで失敗したときに待つ値
 use crate::config::{BACKOFF_FACTOR, SLEEP_LLM_TIME, SLEEP_LLM_TIME_MAX};
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
@@ -82,11 +82,6 @@ where
     T: DeserializeOwned,
     F: Fn(T) -> R, // 繰り返し呼ぶ可能性があるため FnOnce ではなく Fn
 {
-    let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(LLM_THINK_TIMEOUT))
-        .build()
-        .context("HTTPクライアントの生成失敗")?;
-
     let body = json!({
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": { "response_mime_type": "application/json" }
@@ -109,7 +104,7 @@ where
         );
 
         // --- 1. 通信実行 ---
-        let fetch_res = client.post(&gemini_url).json(&body).send();
+        let fetch_res = HTTP_CLIENT.post(&gemini_url).json(&body).send();
 
         let res_text = match fetch_res {
             Ok(response) => {
@@ -119,19 +114,25 @@ where
                     let text = res_body["candidates"][0]["content"]["parts"][0]["text"]
                         .as_str()
                         .map(|s| s.to_string());
-                    
+
                     if let Some(t) = text {
                         t
                     } else {
                         // 通信は成功したが、Geminiが空っぽ、あるいは構造が違う
-                        let err_msg = format!("[{}] 試行 {}/{}: レスポンス構造不正 (model: {})", phase_label, i, MAX_RETRIES, current_model);
+                        let err_msg = format!(
+                            "[{}] 試行 {}/{}: レスポンス構造不正 (model: {})",
+                            phase_label, i, MAX_RETRIES, current_model
+                        );
                         errors.push(err_msg);
                         model_index += 1; // 次のモデルへ望みを託す
                         wait_next(i as u8, &mut wait_time, &mut model_index);
                         continue;
                     }
                 } else {
-                    let err_msg = format!("[{}] 試行 {}/{}: APIエラー(status: {}, model: {})", phase_label, i, MAX_RETRIES, status, current_model);
+                    let err_msg = format!(
+                        "[{}] 試行 {}/{}: APIエラー(status: {}, model: {})",
+                        phase_label, i, MAX_RETRIES, status, current_model
+                    );
                     errors.push(err_msg);
                     if !(status.as_u16() == 429 || status.is_server_error()) {
                         model_index += 1;
@@ -141,7 +142,10 @@ where
                 }
             }
             Err(e) => {
-                errors.push(format!("[{}] 試行 {}/{}: 通信エラー({:?})", phase_label, i, MAX_RETRIES, e));
+                errors.push(format!(
+                    "[{}] 試行 {}/{}: 通信エラー({:?})",
+                    phase_label, i, MAX_RETRIES, e
+                ));
                 wait_next(i as u8, &mut wait_time, &mut model_index);
                 continue;
             }
@@ -155,7 +159,10 @@ where
             }
             Err(e) => {
                 // パース失敗。これもモデルのせいにする（次のモデルなら正しいJSONを吐くかもしれない）
-                let err_msg = format!("[{}] 試行 {}/{}: JSONパース失敗 (model: {}): {}", phase_label, i, MAX_RETRIES, current_model, e);
+                let err_msg = format!(
+                    "[{}] 試行 {}/{}: JSONパース失敗 (model: {}): {}",
+                    phase_label, i, MAX_RETRIES, current_model, e
+                );
                 errors.push(err_msg);
                 model_index += 1;
                 wait_next(i as u8, &mut wait_time, &mut model_index);

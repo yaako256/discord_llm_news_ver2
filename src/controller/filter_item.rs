@@ -4,14 +4,12 @@ controller/filter_item.rs
 idのリストでフィルタをかけ、欲しい要素だけ抽出する。
 ついでに本文を取得したりする。
 */
-use crate::config::{NEWS_BODY_TAG, NEWS_BODY_TIMEOUT, NEWS_TITLE_TAG, SLEEP_NEWS_BODY};
+use crate::config::{HTTP_CLIENT, NEWS_BODY_TAG, NEWS_TITLE_TAG, SLEEP_NEWS_BODY};
 use crate::models::dtos::{Phase2RequestFmt, Phase3RequestFmt};
 use crate::models::news::FeedItem;
 
 // エラーハンドリング用
 use anyhow::{Context, Result, anyhow};
-// HTTP用
-use reqwest::blocking::Client;
 // HTMLセレクタ作成用
 use scraper::{Html, Selector};
 // idの高速解析用？
@@ -37,17 +35,12 @@ pub fn filter_feed_items(
     let body_sel = Selector::parse(NEWS_BODY_TAG)
         .map_err(|e| anyhow::anyhow!("Body selector parse error: {:?}", e))?;
 
-    // HTTPクライアントを作成
-    let client = Client::builder()
-        .timeout(Duration::from_secs(NEWS_BODY_TIMEOUT))
-        .build()?;
-
     let results = feed_items
         .into_iter()
         .filter(|item| id_set.contains(&item.id))
         .filter_map(|item| {
             let item_id = item.id;
-            match fetch_and_parse(&client, item, &title_sel, &body_sel) {
+            match fetch_and_parse(item, &title_sel, &body_sel) {
                 Ok(req_fmt) => {
                     // サーバ負荷対策でSleep
                     thread::sleep(Duration::from_millis(SLEEP_NEWS_BODY));
@@ -67,13 +60,12 @@ pub fn filter_feed_items(
 
 /// 1つの記事を取得して解析する補助関数
 fn fetch_and_parse(
-    client: &Client,
     item: FeedItem, // 参照ではなく所有権を受け取る
     title_sel: &Selector,
     body_sel: &Selector,
 ) -> Result<Phase2RequestFmt> {
     // HTTPリクエスト
-    let response = client
+    let response = HTTP_CLIENT
         .get(&item.link)
         .send()
         .with_context(|| "Failed to send request")?;
@@ -113,10 +105,7 @@ fn fetch_and_parse(
     // HTMLタグ除去と空白整理
     let body_text = ammonia::clean_text(&body_html);
     // 連続する空白・改行を整理（正規表現を使わないシンプルな方法）
-    let cleaned_contents = body_text
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+    let cleaned_contents = body_text.split_whitespace().collect::<Vec<_>>().join(" ");
 
     // 所有権を移動させて生成
     Ok(Phase2RequestFmt {
