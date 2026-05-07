@@ -33,7 +33,6 @@ pub fn generate_news_summary(
     // RSSからニュース一覧を取得
     let (feed_items, request_vec): (Vec<FeedItem>, Vec<Phase1RequestFmt>) =
         fetch_rss::news_rss_fetch(news_vec, errors);
-eprintln!("RSS情報取得完了");
 
     if feed_items.is_empty() {
         // anyhow::bail! で即座にエラーリターン
@@ -43,37 +42,43 @@ eprintln!("RSS情報取得完了");
     // 1,2回目用のプロンプトを入手
     let prompt =
         fs::read_to_string("prompts/selection.md").context("missing prompt import [Phase 1,2]")?;
-eprintln!("prompt入手完了");
+
     // --- Phase 1: 候補の絞り込み ---
     let id_list =
         llm_request::phase_1_2_request("Phase1", &prompt, "3つずつ", &request_vec, config, errors)
             .context("Phase1 (候補絞り込み) で致命的なエラーが発生しました")?;
-eprintln!("1回目のリクエスト完了");
+
     // --- フィルタリング 1 ---
     let request_2_vec: Vec<Phase2RequestFmt> =
         filter_item::filter_feed_items(feed_items, &id_list, errors)
             .context("Phase2用データのフィルタリングに失敗しました")?;
-eprintln!("1回目のフィルタリング完了");
+
     // --- Phase 2: さらに厳選 ---
-    let id_list =
-        llm_request::phase_1_2_request("Phase2", &prompt, "1つずつ", &request_2_vec, config, errors)
-            .context("Phase2 (厳選) で致命的なエラーが発生しました")?;
-eprintln!("2回目のリクエスト完了");
+    let id_list = llm_request::phase_1_2_request(
+        "Phase2",
+        &prompt,
+        "1つずつ",
+        &request_2_vec,
+        config,
+        errors,
+    )
+    .context("Phase2 (厳選) で致命的なエラーが発生しました")?;
+
     // --- フィルタリング 2 ---
     let request_3_vec: Vec<Phase3RequestFmt> =
         filter_item::filter_second_items(request_2_vec, &id_list);
     if request_3_vec.is_empty() {
         anyhow::bail!("Phase2後の有効なアイテムがゼロ件になりました。");
     }
-eprintln!("2回目のフィルタリング完了");
+
     // --- Phase 3: 要約の生成 ---
     // 3回目用のプロンプトを入手
     let prompt =
         fs::read_to_string("prompts/summary.md").context("missing prompt import [Phase 3]")?;
-eprintln!("prompt入手完了");
+
     // 3回目のリクエストをする
     let final_text = llm_request::phase_3_request(&prompt, &request_3_vec, config, errors)
         .context("Phase3 (要約生成) で致命的なエラーが発生しました")?;
-eprintln!("テキスト完成！");
+
     Ok(final_text)
 }

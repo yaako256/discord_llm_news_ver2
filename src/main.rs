@@ -23,7 +23,7 @@ fn main() {
             "".to_string()
         }
     };
-eprintln!("ああああああああああああああああああああ");
+
     // 対象テキストをdiscordに送信
     if res_text != "" {
         match send::send_message(&res_text, &config.discord_webhook_urls, &mut errors) {
@@ -38,18 +38,22 @@ eprintln!("ああああああああああああああああああああ");
     if !errors.is_empty() {
         let error_text = format!("## エラーログ\n```\n{}\n```", errors.join("\n"));
         // エラー送信自体が失敗する可能性を考慮し、ここではこれ以上 errors に push しない
-        let mut send_errors = Vec::new(); 
-        match send::send_message(&error_text, &config.discord_webhook_error_urls, &mut send_errors) {
+        let mut send_errors = Vec::new();
+        match send::send_message(
+            &error_text,
+            &config.discord_webhook_error_urls,
+            &mut send_errors,
+        ) {
             Ok(_) => (),
             Err(e) => {
                 errors.push(format!("{}", e));
             }
         };
-        
+
         if !send_errors.is_empty() {
             // Discord 送信すら失敗した場合は、最終手段として標準エラー出力に出して終了する
             // (eprintln! ではなくログライブラリ推奨だが、パニック回避のため)
-            std::process::exit(1); 
+            std::process::exit(1);
         }
     }
 }
