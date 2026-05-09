@@ -7,9 +7,6 @@ URLからRSSのxmlを取得。
 // RSS取得用
 use rss::Channel;
 
-// HTTP用
-use reqwest;
-
 // HTMLを純粋なテキストに直す用
 use ammonia;
 use html_escape;
@@ -22,6 +19,9 @@ use anyhow::{Context, Result};
 use crate::config::{RSS_GET_NUM, SLEEP_RSS};
 use crate::models::dtos::Phase1RequestFmt;
 use crate::models::news::{FeedItem, NewsRss};
+
+//静的なClient取得
+use crate::config::HTTP_CLIENT;
 
 // RSSの情報を引っ張ってくるためのやつ
 pub fn news_rss_fetch(
@@ -58,7 +58,9 @@ pub fn news_rss_fetch(
 fn fetch_single_rss(news: &NewsRss) -> Result<(Vec<FeedItem>, Vec<Phase1RequestFmt>)> {
     // HTTP取得とパース
     // クエスチョンマーク演算子(?)で失敗時即リターン
-    let response = reqwest::blocking::get(&news.rss_url)
+    let response = HTTP_CLIENT
+        .get(&news.rss_url)
+        .send() // ここで実際に送信
         .context("Failed to fetch RSS.")?
         .bytes()
         .context("Failed to get bytes from response.")?;
