@@ -1,0 +1,3 @@
+# linuxのリリースビルド用
+[target.'cfg(target_os = "linux")']
+rustflags = ["-C", "link-args=-Wl,-rpath,$ORIGIN"]

@@ -13,6 +13,9 @@ use crate::models::news::{FeedItem, NewsRss};
 // RSSの情報をURLから持ってくる関数
 use crate::controller::{fetch_rss, filter_item};
 
+// 小休止用
+use std::{thread, time::Duration};
+
 // LLMに聞く関数
 use crate::controller::llm_request;
 
@@ -43,6 +46,9 @@ pub fn generate_news_summary(
     let prompt =
         fs::read_to_string("prompts/selection.md").context("missing prompt import [Phase 1,2]")?;
 
+    // 小休止
+    thread::sleep(Duration::from_millis(config::SLEEP_LLM_TIME));
+
     // --- Phase 1: 候補の絞り込み ---
     let id_list =
         llm_request::phase_1_2_request("Phase1", &prompt, "3つずつ", &request_vec, config, errors)
@@ -52,6 +58,9 @@ pub fn generate_news_summary(
     let request_2_vec: Vec<Phase2RequestFmt> =
         filter_item::filter_feed_items(feed_items, &id_list, errors)
             .context("Phase2用データのフィルタリングに失敗しました")?;
+
+    // 小休止
+    thread::sleep(Duration::from_millis(config::SLEEP_LLM_TIME));
 
     // --- Phase 2: さらに厳選 ---
     let id_list = llm_request::phase_1_2_request(
@@ -70,6 +79,9 @@ pub fn generate_news_summary(
     if request_3_vec.is_empty() {
         anyhow::bail!("Phase2後の有効なアイテムがゼロ件になりました。");
     }
+
+    // 小休止
+    thread::sleep(Duration::from_millis(config::SLEEP_LLM_TIME));
 
     // --- Phase 3: 要約の生成 ---
     // 3回目用のプロンプトを入手

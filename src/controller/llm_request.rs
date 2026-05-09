@@ -102,12 +102,15 @@ where
     for i in 1..=MAX_RETRIES {
         // モデル計算
         model_index = model_index % LLM_MODEL_USE.len();
-        
+
         // モデル選択
         let current_model = LLM_MODEL_USE[model_index];
 
         // ここだけはeprintlnしとく
-        eprintln!("Phase:{}, time:{}/{}, model:{}",phase_label,i,MAX_RETRIES,current_model);
+        eprintln!(
+            "Phase:{}, time:{}/{}, model:{}",
+            phase_label, i, MAX_RETRIES, current_model
+        );
 
         let gemini_url = format!(
             "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}",
@@ -146,9 +149,9 @@ where
                         phase_label, i, MAX_RETRIES, status, current_model
                     );
                     errors.push(err_msg);
-                    if !(status.as_u16() == 429 || status.is_server_error()) {
-                        model_index += 1;
-                    }
+                    //if !(status.as_u16() == 429 || status.is_server_error()) {
+                    model_index += 1;
+                    //}
                     wait_next(i as u8, &mut wait_time);
                     continue;
                 }
@@ -158,6 +161,7 @@ where
                     "[{}] 試行 {}/{}: 通信エラー({:?})",
                     phase_label, i, MAX_RETRIES, e
                 ));
+                model_index += 1;
                 wait_next(i as u8, &mut wait_time);
                 continue;
             }
@@ -181,8 +185,9 @@ where
             }
         }
     }
-
-    anyhow::bail!("[{}] すべての試行が失敗しました", phase_label)
+    let err_msg = format!("[{}] すべての試行が失敗しました", phase_label);
+    errors.push(err_msg.clone());
+    anyhow::bail!(err_msg)
 }
 
 /// 待機とモデル調整の共通化
@@ -203,5 +208,4 @@ fn wait_next(i: u8, wait_time: &mut u64) {
     // モデルの切り替えロジックはここではなく、
     // 呼び出し側の「どんなエラーだったか」で判断させるのがスマートです。
     // (429エラーなら待機時間を伸ばす、JSON不正なら即モデル変更など)
-    eprintln!("待機出るよ！");
 }
