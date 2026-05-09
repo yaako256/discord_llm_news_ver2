@@ -77,15 +77,27 @@ impl Config {
         // envファイルから環境変数をロードする
         dotenv().ok();
 
-        // 取得
-        let urls = env::var("DISCORD_WEBHOOK_URL").unwrap_or_default();
-        let e_urls = env::var("DISCORD_WEBHOOK_ERROR_URL").unwrap_or_default();
-        let gemini_api_key = env::var("GEMINI_API_KEY").unwrap_or_default();
+         // WebhookURLを入れる型の作成
+        let mut discord_webhook_urls = Vec::new();
+        let mut discord_webhook_error_urls = Vec::new();
 
-        // カンマで区切って Vec<String> に変換
-        let discord_webhook_urls: Vec<String> = urls.split(',').map(|s| s.to_string()).collect();
-        let discord_webhook_error_urls: Vec<String> =
-            e_urls.split(',').map(|s| s.to_string()).collect();
+        // 環境変数をループで回し、振り分ける。
+        for (key, value) in env::vars() {
+            if key.starts_with("DISCORD_WEBHOOK_URL_") {
+                discord_webhook_urls.push(value);
+            } else if key.starts_with("DISCORD_WEBHOOK_ERROR_URL_") {
+                discord_webhook_error_urls.push(value);
+            }
+        }
+
+       // 読み込み順序が不定なので、一応ソートする。
+        discord_webhook_urls.sort();
+        discord_webhook_error_urls.sort();
+
+
+        // apiキーの取得
+        let gemini_api_key = env::var("GEMINI_API_KEY").unwrap_or_default();
+        
         Self {
             discord_webhook_urls,
             discord_webhook_error_urls,
