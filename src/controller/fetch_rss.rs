@@ -39,8 +39,11 @@ pub fn news_rss_fetch(
                 phase_1_request_vec.extend(requests);
             }
             Err(e) => {
+                // 標準だと先頭に改行が入ることがあるため、一度文字列にしてトリミングします。
+                let error_detail = format!("{:#?}", e).trim().to_string();
+
                 // エラー内容を文字列として収集
-                errors.push(format!("[genre:{}] Error: {:?}", news.genre, e));
+                errors.push(format!("[genre:{}]\nError: {}\n", news.genre, error_detail));
             }
         }
 

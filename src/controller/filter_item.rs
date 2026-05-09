@@ -48,8 +48,14 @@ pub fn filter_feed_items(
                     Some(req_fmt)
                 }
                 Err(e) => {
-                    // anyhow のエラーを文字列化して保存
-                    errors.push(format!("ID {}: {:?}", item_id, e));
+                    // {:#?} で "Failed to send request" + "Caused by..." の階層構造を取得
+                    // trim() で前後の不要な空白・改行を消す
+                    // replace("\n\n", "\n") で、メッセージと Caused by の間の空行を詰める
+                    let error_detail = format!("{:#?}", e).trim().replace("\n\n", "\n");
+
+                    // 最後に \n を足して、次のエラーとの間だけ 1行空くようにする
+                    errors.push(format!("ID {}: {}\n", item_id, error_detail));
+                    errors.push(format!("ID {}: {}\n", item_id, error_detail));
                     None
                 }
             }
